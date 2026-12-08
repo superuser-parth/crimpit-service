@@ -11,6 +11,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "routes")
@@ -19,6 +20,8 @@ import java.util.Set;
 @SQLDelete(sql = "UPDATE routes SET is_active = false WHERE id = ?")
 @SQLRestriction("is_active = true")
 public class Route {
+
+    public enum Status { DRAFT, PENDING_APPROVAL, REJECTED, ACTIVE, ARCHIVED }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,6 +41,29 @@ public class Route {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "gym_id", nullable = false)
     private Gym gym;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "wall_id", nullable = false)
+    private Wall wall;
+
+    @Column(name = "submitted_by_user_id", length = 64)
+    private String submittedByUserId;
+
+    @Column(name = "grade_french", length = 16)
+    private String gradeFrench;
+
+    @Column(name = "grade_american", length = 16)
+    private String gradeAmerican;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 24)
+    private Status status = Status.ACTIVE;
+
+    @Column(name = "reviewed_by_user_id", length = 64)
+    private String reviewedByUserId;
+
+    @Column(name = "rejection_reason", length = 1000)
+    private String rejectionReason;
 
     // Many-to-Many with Tags
     @ManyToMany(fetch = FetchType.LAZY)

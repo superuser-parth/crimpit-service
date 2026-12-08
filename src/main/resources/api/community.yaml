@@ -1,0 +1,442 @@
+openapi: 3.0.3
+info:
+  title: Crimpit walls and routes API
+  version: 2.0.0
+  description: Wall based route setting, membership, approval, and send tracking.
+servers:
+  - url: /
+paths:
+  /gyms:
+    post:
+      operationId: createGym
+      summary: Create a gym and make the authenticated user its admin
+      parameters:
+        - $ref: '#/components/parameters/LoggedInUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GymInput' }
+      responses:
+        '201':
+          description: Gym created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Gym' }
+    get:
+      operationId: listGyms
+      summary: List gyms
+      responses:
+        '200':
+          description: Gyms
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Gym' }
+  /gyms/{gymId}:
+    parameters:
+      - $ref: '#/components/parameters/GymId'
+    get:
+      operationId: getGymById
+      responses:
+        '200':
+          description: Gym
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Gym' }
+        '404': { description: Gym not found }
+    put:
+      operationId: updateGym
+      summary: Update gym details
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GymInput' }
+      responses:
+        '200': { description: Gym updated }
+        '404': { description: Gym not found }
+    delete:
+      operationId: deleteGym
+      summary: Delete a gym and its walls, routes, memberships, and sends
+      responses:
+        '204': { description: Gym deleted }
+  /walls:
+    post:
+      operationId: createWall
+      summary: Create a wall for a gym
+      parameters:
+        - $ref: '#/components/parameters/LoggedInUser'
+        - name: gym_id
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WallInput' }
+      responses:
+        '201':
+          description: Wall created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Wall' }
+    get:
+      operationId: listWalls
+      parameters:
+        - name: gym_id
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Walls
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Wall' }
+  /walls/{wallId}:
+    parameters:
+      - name: wallId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: getWall
+      responses:
+        '200':
+          description: Wall
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Wall' }
+        '404': { description: Wall not found }
+    put:
+      operationId: updateWall
+      parameters:
+        - $ref: '#/components/parameters/LoggedInUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WallInput' }
+      responses:
+        '200': { description: Wall updated }
+    delete:
+      operationId: deleteWall
+      responses:
+        '204': { description: Wall deleted; its routes and sends cascade }
+  /routes:
+    post:
+      operationId: createRoute
+      summary: Submit a route draft for approval
+      parameters:
+        - $ref: '#/components/parameters/LoggedInUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RouteInput' }
+      responses:
+        '201':
+          description: Route created as a draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Route' }
+    get:
+      operationId: listRoutes
+      parameters:
+        - name: wall_id
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/RouteStatus' }
+      responses:
+        '200':
+          description: Routes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Route' }
+  /routes/{routeId}:
+    parameters:
+      - name: routeId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      operationId: getRoute
+      responses:
+        '200':
+          description: Route
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Route' }
+    put:
+      operationId: updateRoute
+      parameters:
+        - $ref: '#/components/parameters/LoggedInUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RouteInput' }
+      responses:
+        '200': { description: Route updated }
+    delete:
+      operationId: deleteRoute
+      responses:
+        '204': { description: Route archived }
+  /routes/{routeId}/approval:
+    post:
+      operationId: reviewRoute
+      summary: Approve or reject a pending route as a gym admin
+      parameters:
+        - name: routeId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - $ref: '#/components/parameters/LoggedInUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RouteReview' }
+      responses:
+        '200': { description: Route reviewed }
+        '409': { description: Route is not pending approval }
+  /memberships:
+    post:
+      operationId: createMembership
+      summary: Add a user to a gym; gym ID is in the request body
+      parameters:
+        - $ref: '#/components/parameters/LoggedInUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MembershipInput' }
+      responses:
+        '201':
+          description: Membership created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Membership' }
+        '409': { description: User already belongs to this gym }
+    get:
+      operationId: listMemberships
+      parameters:
+        - name: gym_id
+          in: query
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Memberships
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Membership' }
+  /memberships/{membershipId}:
+    parameters:
+      - name: membershipId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    put:
+      operationId: updateMembership
+      summary: Change a member role; only gym admins may promote to ADMIN
+      parameters:
+        - $ref: '#/components/parameters/LoggedInUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { $ref: '#/components/schemas/MembershipRole' }
+      responses:
+        '200': { description: Membership updated }
+    delete:
+      operationId: deleteMembership
+      parameters:
+        - $ref: '#/components/parameters/LoggedInUser'
+      responses:
+        '204': { description: Membership removed }
+  /sends:
+    post:
+      operationId: createSend
+      summary: Record a send for the authenticated user
+      parameters:
+        - $ref: '#/components/parameters/LoggedInUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [route_id, attempts]
+              properties:
+                route_id: { type: integer, format: int64 }
+                attempts: { type: integer, minimum: 1, default: 1 }
+      responses:
+        '201':
+          description: Send recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Send' }
+    get:
+      operationId: listSends
+      parameters:
+        - name: route_id
+          in: query
+          schema: { type: integer, format: int64 }
+        - name: user_id
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Sends
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Send' }
+  /sends/{sendId}:
+    put:
+      operationId: updateSend
+      parameters:
+        - name: sendId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - $ref: '#/components/parameters/LoggedInUser'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attempts]
+              properties:
+                attempts: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: Send updated }
+    delete:
+      operationId: deleteSend
+      parameters:
+        - name: sendId
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+        - $ref: '#/components/parameters/LoggedInUser'
+      responses:
+        '204': { description: Send deleted }
+components:
+  parameters:
+    LoggedInUser:
+      name: X-Logged-In-User
+      in: header
+      required: true
+      description: Injected by api-gateway after JWT validation; clients must not choose this value.
+      schema: { type: string }
+    GymId:
+      name: gymId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+  schemas:
+    GymInput:
+      type: object
+      required: [name, location]
+      properties:
+        name: { type: string, maxLength: 255 }
+        location: { type: string, maxLength: 255 }
+    Gym:
+      allOf:
+        - $ref: '#/components/schemas/GymInput'
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer, format: int64 }
+    WallInput:
+      type: object
+      required: [photo_url]
+      properties:
+        angle: { type: number, minimum: 0, maximum: 180 }
+        photo_url: { type: string, format: uri, maxLength: 1000 }
+        status: { $ref: '#/components/schemas/WallStatus' }
+    Wall:
+      allOf:
+        - $ref: '#/components/schemas/WallInput'
+        - type: object
+          required: [id, gym_id]
+          properties:
+            id: { type: integer, format: int64 }
+            gym_id: { type: integer, format: int64 }
+    WallStatus:
+      type: string
+      enum: [ACTIVE, ARCHIVED]
+    RouteInput:
+      type: object
+      required: [wall_id, name, photo_url]
+      properties:
+        wall_id: { type: integer, format: int64 }
+        name: { type: string, maxLength: 255 }
+        photo_url: { type: string, format: uri, maxLength: 1000 }
+        grade_french: { type: string, maxLength: 16 }
+        grade_american: { type: string, maxLength: 16 }
+    Route:
+      allOf:
+        - $ref: '#/components/schemas/RouteInput'
+        - type: object
+          required: [id, user_id, status, created_at]
+          properties:
+            id: { type: integer, format: int64 }
+            user_id: { type: string }
+            status: { $ref: '#/components/schemas/RouteStatus' }
+            created_at: { type: string, format: date-time }
+            reviewed_by: { type: string }
+            rejection_reason: { type: string }
+    RouteStatus:
+      type: string
+      enum: [DRAFT, PENDING_APPROVAL, REJECTED, ACTIVE, ARCHIVED]
+    RouteReview:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [APPROVE, REJECT] }
+        rejection_reason: { type: string, maxLength: 1000 }
+    MembershipInput:
+      type: object
+      required: [gym_id, user_id]
+      properties:
+        gym_id: { type: integer, format: int64 }
+        user_id: { type: string, maxLength: 64 }
+        role: { $ref: '#/components/schemas/MembershipRole', default: MEMBER }
+    Membership:
+      allOf:
+        - $ref: '#/components/schemas/MembershipInput'
+        - type: object
+          required: [id]
+          properties:
+            id: { type: integer, format: int64 }
+    MembershipRole:
+      type: string
+      enum: [MEMBER, ADMIN]
+    Send:
+      type: object
+      required: [id, route_id, user_id, attempts, timestamp]
+      properties:
+        id: { type: integer, format: int64 }
+        route_id: { type: integer, format: int64 }
+        user_id: { type: string }
+        attempts: { type: integer, minimum: 1 }
+        timestamp: { type: string, format: date-time }
